@@ -4,62 +4,63 @@
  * - 없으면(대부분의 PC) 기사 주소를 복사하고 ‘링크를 복사했어요’ 안내를 잠깐 보여 줌
  * - 공유 주소: 페이지의 og:url(정식 주소)이 있으면 그것, 없으면 지금 주소
  */
-(function () {
+(() => {
   'use strict';
 
-  var buttons = document.querySelectorAll('[data-share]');
+  const buttons = document.querySelectorAll('[data-share]');
   if (!buttons.length) return;
 
-  var og = document.querySelector('meta[property="og:url"]');
-  var ogTitle = document.querySelector('meta[property="og:title"]');
-  var url = (og && og.content) || window.location.href.split('#')[0];
-  var title = (ogTitle && ogTitle.content) || document.title;
+  const og = document.querySelector('meta[property="og:url"]');
+  const ogTitle = document.querySelector('meta[property="og:title"]');
+  const url = (og && og.content) || window.location.href.split('#')[0];
+  const title = (ogTitle && ogTitle.content) || document.title;
 
-  var toast = document.createElement('p');
+  const toast = document.createElement('p');
   toast.className = 'share-toast';
   toast.setAttribute('role', 'status');
   document.body.appendChild(toast);
-  var timer = 0;
+  let timer = 0;
 
-  function say(text) {
+  const say = (text) => {
     toast.textContent = text;
     toast.classList.add('is-shown');
     clearTimeout(timer);
-    timer = setTimeout(function () { toast.classList.remove('is-shown'); }, 2400);
-  }
+    timer = setTimeout(() => toast.classList.remove('is-shown'), 2400);
+  };
 
   // 클립보드 API가 막힌 환경(로컬 파일 등)을 위한 예전 방식
-  function legacyCopy(text) {
-    var area = document.createElement('textarea');
+  const legacyCopy = (text) => {
+    const area = document.createElement('textarea');
     area.value = text;
     area.setAttribute('readonly', '');
-    area.style.position = 'fixed';
-    area.style.opacity = '0';
+    Object.assign(area.style, { position: 'fixed', opacity: '0' });
     document.body.appendChild(area);
     area.select();
-    var ok = false;
+    let ok = false;
     try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
     area.remove();
     return ok;
-  }
+  };
 
-  function copy() {
+  const copy = () => {
     if (navigator.clipboard && window.isSecureContext) {
-      return navigator.clipboard.writeText(url).then(function () { return true; }, function () { return legacyCopy(url); });
+      return navigator.clipboard.writeText(url).then(() => true, () => legacyCopy(url));
     }
     return Promise.resolve(legacyCopy(url));
-  }
+  };
 
-  Array.prototype.forEach.call(buttons, function (btn) {
-    btn.addEventListener('click', function () {
+  const copyAndSay = () => copy().then((ok) => say(ok ? '링크를 복사했어요' : '링크를 복사하지 못했어요'));
+
+  buttons.forEach((btn) => {
+    btn.addEventListener('click', () => {
       if (navigator.share) {
-        navigator.share({ title: title, url: url }).catch(function (e) {
+        navigator.share({ title, url }).catch((e) => {
           if (e && e.name === 'AbortError') return; // 사용자가 닫음
-          copy().then(function (ok) { say(ok ? '링크를 복사했어요' : '링크를 복사하지 못했어요'); });
+          copyAndSay();
         });
         return;
       }
-      copy().then(function (ok) { say(ok ? '링크를 복사했어요' : '링크를 복사하지 못했어요'); });
+      copyAndSay();
     });
   });
 })();

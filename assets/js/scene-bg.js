@@ -6,30 +6,30 @@
  * - 내용은 항상 보이는 상태이고 색만 바뀝니다. 움직임 줄이기 설정이면 즉시 바뀝니다.
  * - 스크립트가 없으면 각 섹션이 자기 배경색을 그대로 씁니다.
  */
-(function () {
+(() => {
   'use strict';
 
-  var scenes = Array.prototype.slice.call(document.querySelectorAll('main [data-scene]'));
+  const scenes = [...document.querySelectorAll('main [data-scene]')];
   if (!scenes.length) return;
 
   document.documentElement.classList.add('has-scene');
 
-  var LINE = 0.45; // 화면 높이 대비 기준선 위치
+  const LINE = 0.45; // 화면 높이 대비 기준선 위치
 
   // 섹션 몇 개의 위치만 읽으므로 스크롤마다 바로 계산해도 가볍습니다.
   // (브라우저가 scroll 이벤트를 이미 화면 갱신 주기에 맞춰 보냅니다)
-  function update() {
-    var line = window.innerHeight * LINE;
-    var current = scenes[0];
-    for (var i = 0; i < scenes.length; i += 1) {
-      if (scenes[i].getBoundingClientRect().top <= line) current = scenes[i];
+  const update = () => {
+    const line = window.innerHeight * LINE;
+    let current = scenes[0];
+    for (const scene of scenes) {
+      if (scene.getBoundingClientRect().top <= line) current = scene;
       else break;
     }
-    var name = current.getAttribute('data-scene');
+    const name = current.getAttribute('data-scene');
     if (document.body.getAttribute('data-scene-bg') !== name) {
       document.body.setAttribute('data-scene-bg', name);
     }
-  }
+  };
 
   window.addEventListener('scroll', update, { passive: true });
   window.addEventListener('resize', update);

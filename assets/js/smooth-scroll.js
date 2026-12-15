@@ -7,64 +7,62 @@
  *   천천히, 그 시간 동안 가속·감속하며 이동합니다 (기사 히어로의 본문 버튼).
  *   이동 중 휠·터치·키를 쓰면 바로 멈추고 사용자 조작을 따릅니다.
  */
-(function () {
+(() => {
   'use strict';
 
-  var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  var cancelAnimation = null;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const STOP_EVENTS = ['wheel', 'touchstart', 'keydown'];
+  let cancelAnimation = null;
 
-  function easeInOutCubic(t) {
-    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-  }
+  const easeInOutCubic = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 
-  function targetTop(target) {
-    var padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
-    var max = document.documentElement.scrollHeight - window.innerHeight;
-    var top = target.getBoundingClientRect().top + window.pageYOffset - padding;
+  const targetTop = (target) => {
+    const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    const top = target.getBoundingClientRect().top + window.pageYOffset - padding;
     return Math.max(0, Math.min(top, max));
-  }
+  };
 
-  function animateTo(target, duration) {
+  const animateTo = (target, duration) => {
     if (cancelAnimation) cancelAnimation();
 
-    var start = window.pageYOffset;
-    var end = targetTop(target);
-    var startTime = null;
-    var frame = 0;
-    var stopEvents = ['wheel', 'touchstart', 'keydown'];
+    const start = window.pageYOffset;
+    const end = targetTop(target);
+    let startTime = null;
+    let frame = 0;
 
-    function stop() {
+    const stop = () => {
       cancelAnimationFrame(frame);
-      stopEvents.forEach(function (name) { window.removeEventListener(name, stop); });
+      STOP_EVENTS.forEach((name) => window.removeEventListener(name, stop));
       cancelAnimation = null;
-    }
+    };
 
-    function step(now) {
+    const step = (now) => {
       if (startTime === null) startTime = now;
-      var t = Math.min((now - startTime) / duration, 1);
+      const t = Math.min((now - startTime) / duration, 1);
       window.scrollTo(0, start + (end - start) * easeInOutCubic(t));
       if (t < 1) frame = requestAnimationFrame(step);
       else stop();
-    }
+    };
 
-    stopEvents.forEach(function (name) { window.addEventListener(name, stop, { passive: true }); });
+    STOP_EVENTS.forEach((name) => window.addEventListener(name, stop, { passive: true }));
     cancelAnimation = stop;
     frame = requestAnimationFrame(step);
-  }
+  };
 
-  document.addEventListener('click', function (event) {
-    var link = event.target.closest('a[href^="#"]');
+  document.addEventListener('click', (event) => {
+    const link = event.target.closest('a[href^="#"]');
     if (!link) return;
 
-    var id = link.getAttribute('href').slice(1);
+    const id = link.getAttribute('href').slice(1);
     if (!id) return; // href="#" 은 무시
 
-    var target = document.getElementById(id);
+    const target = document.getElementById(id);
     if (!target) return;
 
     event.preventDefault();
 
-    var duration = parseInt(link.getAttribute('data-scroll-duration'), 10);
+    const duration = parseInt(link.getAttribute('data-scroll-duration'), 10);
     if (reducedMotion.matches) {
       target.scrollIntoView({ behavior: 'auto', block: 'start' });
     } else if (duration > 0) {
@@ -73,13 +71,9 @@
       target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
-    if (!target.hasAttribute('tabindex')) {
-      target.setAttribute('tabindex', '-1');
-    }
+    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
     target.focus({ preventScroll: true });
 
-    if (history.replaceState) {
-      history.replaceState(null, '', '#' + id);
-    }
+    if (history.replaceState) history.replaceState(null, '', `#${id}`);
   });
 })();

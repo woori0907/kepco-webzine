@@ -5,33 +5,31 @@
  * - 첫 소제목에 닿기 전에는 아무것도 표시하지 않습니다.
  * - 목차 링크를 누르면 smooth-scroll.js가 그 소제목으로 부드럽게 이동합니다.
  */
-(function () {
+(() => {
   'use strict';
 
-  var toc = document.querySelector('[data-toc]');
+  const toc = document.querySelector('[data-toc]');
   if (!toc) return;
 
-  var links = Array.prototype.slice.call(toc.querySelectorAll('a[href^="#"]'));
-  var targets = links.map(function (link) {
-    return document.getElementById(link.getAttribute('href').slice(1));
-  });
-  if (!targets.length || targets.indexOf(null) !== -1) return;
+  const links = [...toc.querySelectorAll('a[href^="#"]')];
+  const targets = links.map((link) => document.getElementById(link.getAttribute('href').slice(1)));
+  if (!targets.length || targets.includes(null)) return;
 
-  var LINE = 0.3;
-  var active = -1;
+  const LINE = 0.3;
+  let active = -1;
 
-  function update() {
-    var line = window.innerHeight * LINE;
-    var index = -1;
-    for (var i = 0; i < targets.length; i += 1) {
-      if (targets[i].getBoundingClientRect().top <= line) index = i;
+  const update = () => {
+    const line = window.innerHeight * LINE;
+    let index = -1;
+    for (const [i, target] of targets.entries()) {
+      if (target.getBoundingClientRect().top <= line) index = i;
       else break;
     }
     if (index === active) return;
     if (active !== -1) links[active].removeAttribute('aria-current');
     if (index !== -1) links[index].setAttribute('aria-current', 'true');
     active = index;
-  }
+  };
 
   window.addEventListener('scroll', update, { passive: true });
   window.addEventListener('resize', update);

@@ -5,59 +5,58 @@
  * - 파일은 누를 때 처음 불러옴 (preload="none") · 불러오지 못하면 안내
  * - 스크립트가 없으면 버튼은 숨겨진 채로 둡니다.
  */
-(function () {
+(() => {
   'use strict';
 
-  var box = document.querySelector('[data-listen]');
+  const box = document.querySelector('[data-listen]');
   if (!box) return;
 
-  var audio = box.querySelector('[data-listen-audio]');
-  var btn = box.querySelector('[data-listen-btn]');
-  var label = box.querySelector('[data-listen-label]');
-  var time = box.querySelector('[data-listen-time]');
-  var bar = box.querySelector('[data-listen-progress]');
-  var iconPlay = btn.querySelector('[data-icon-play]');
-  var iconPause = btn.querySelector('[data-icon-pause]');
+  const audio = box.querySelector('[data-listen-audio]');
+  const btn = box.querySelector('[data-listen-btn]');
+  const label = box.querySelector('[data-listen-label]');
+  const time = box.querySelector('[data-listen-time]');
+  const bar = box.querySelector('[data-listen-progress]');
+  const iconPlay = btn.querySelector('[data-icon-play]');
+  const iconPause = btn.querySelector('[data-icon-pause]');
 
-  function clock(sec) {
-    if (!isFinite(sec) || sec < 0) return '';
-    var m = Math.floor(sec / 60);
-    var s = Math.floor(sec % 60);
-    return m + ':' + (s < 10 ? '0' : '') + s;
-  }
+  const clock = (sec) => {
+    if (!Number.isFinite(sec) || sec < 0) return '';
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${m}:${String(s).padStart(2, '0')}`;
+  };
 
-  function render() {
-    var playing = !audio.paused && !audio.ended;
+  const render = () => {
+    const { currentTime, duration: d, ended } = audio;
+    const playing = !audio.paused && !ended;
+    const started = currentTime > 0 && !ended;
     iconPlay.hidden = playing;
     iconPause.hidden = !playing;
     btn.setAttribute('aria-pressed', String(playing));
-    label.textContent = playing ? '일시정지' : audio.currentTime > 0 && !audio.ended ? '이어 듣기' : '기사 듣기';
-    var d = audio.duration;
-    time.textContent = isFinite(d) ? clock(d - audio.currentTime) : '';
-    bar.style.transform = 'scaleX(' + (isFinite(d) && d ? audio.currentTime / d : 0) + ')';
+    label.textContent = playing ? '일시정지' : started ? '이어 듣기' : '기사 듣기';
+    time.textContent = Number.isFinite(d) ? clock(d - currentTime) : '';
+    bar.style.transform = `scaleX(${Number.isFinite(d) && d ? currentTime / d : 0})`;
     box.classList.toggle('is-playing', playing);
-    box.classList.toggle('is-started', audio.currentTime > 0 && !audio.ended);
-  }
+    box.classList.toggle('is-started', started);
+  };
 
-  btn.addEventListener('click', function () {
-    if (audio.paused) {
-      var p = audio.play();
-      if (p && p.catch) p.catch(function () {
-        label.textContent = '재생할 수 없어요';
-      });
-    } else {
+  btn.addEventListener('click', () => {
+    if (!audio.paused) {
       audio.pause();
+      return;
     }
+    const p = audio.play();
+    if (p && p.catch) p.catch(() => { label.textContent = '재생할 수 없어요'; });
   });
 
-  audio.addEventListener('ended', function () {
+  audio.addEventListener('ended', () => {
     audio.currentTime = 0;
     render();
   });
-  audio.addEventListener('error', function () {
+  audio.addEventListener('error', () => {
     label.textContent = '음성을 불러오지 못했어요';
   });
-  ['play', 'pause', 'timeupdate', 'loadedmetadata', 'durationchange'].forEach(function (type) {
+  ['play', 'pause', 'timeupdate', 'loadedmetadata', 'durationchange'].forEach((type) => {
     audio.addEventListener(type, render);
   });
 

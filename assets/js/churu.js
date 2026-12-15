@@ -16,53 +16,54 @@
  *   이 스크립트를 읽고 흉내 내는 것까지는 막지 못합니다 — 서버 확인은 2단계(README).
  * 시연 초기화: 주소 끝에 ?churu-reset 을 붙여 열면 이 브라우저의 츄르 기록이 지워집니다.
  */
-(function () {
+(() => {
   'use strict';
 
-  var root = document.querySelector('[data-churu]');
+  const root = document.querySelector('[data-churu]');
   if (!root) return;
 
-  var id = root.getAttribute('data-churu');
-  var total = parseInt(root.getAttribute('data-total'), 10) || 3;
-  var pages = (root.getAttribute('data-pages') || '').split(',').filter(Boolean);
-  var PREFIX = 'kepco-webzine:churu:' + id + ':';
-  var SALT = 'pwrcat·' + id + '·n4p8';
+  const id = root.getAttribute('data-churu');
+  const total = parseInt(root.getAttribute('data-total'), 10) || 3;
+  const pages = (root.getAttribute('data-pages') || '').split(',').filter(Boolean);
+  const PREFIX = `kepco-webzine:churu:${id}:`;
+  const SALT = `pwrcat·${id}·n4p8`;
 
-  function load(key, fallback) {
+  const load = (key, fallback) => {
     try {
-      var raw = window.localStorage.getItem(PREFIX + key);
+      const raw = window.localStorage.getItem(PREFIX + key);
       return raw ? JSON.parse(raw) : fallback;
     } catch (e) {
       return fallback;
     }
-  }
+  };
 
-  function save(key, value) {
+  const save = (key, value) => {
     try {
       if (value === null) window.localStorage.removeItem(PREFIX + key);
       else window.localStorage.setItem(PREFIX + key, JSON.stringify(value));
     } catch (e) { /* 저장 불가(사생활 보호 모드 등) — 이번 방문 동안만 동작 */ }
-  }
+  };
 
   if (/[?&]churu-reset\b/.test(window.location.search)) {
-    ['count', 'found', 'plan', 'record', 'client'].forEach(function (k) { save(k, null); });
+    ['count', 'found', 'plan', 'record', 'client'].forEach((k) => save(k, null));
   }
 
   // ---- 확인값 ---------------------------------------------------------------
   // cyrb53 — 짧고 빠른 문자열 해시 (암호용은 아니고, 손으로 고친 값을 걸러내는 용도)
-  function hash(str) {
-    var h1 = 0xdeadbeef ^ 7, h2 = 0x41c6ce57 ^ 7;
-    for (var i = 0; i < str.length; i++) {
-      var ch = str.charCodeAt(i);
+  const hash = (str) => {
+    let h1 = 0xdeadbeef ^ 7;
+    let h2 = 0x41c6ce57 ^ 7;
+    for (let i = 0; i < str.length; i++) {
+      const ch = str.charCodeAt(i);
       h1 = Math.imul(h1 ^ ch, 2654435761);
       h2 = Math.imul(h2 ^ ch, 1597334677);
     }
     h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
     h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
     return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
-  }
+  };
 
-  var client = load('client', '');
+  let client = load('client', '');
   if (!/^[a-z0-9]{12}$/.test(client)) {
     client = '';
     while (client.length < 12) client += Math.random().toString(36).slice(2);
@@ -70,185 +71,166 @@
     save('client', client);
   }
 
-  function sign(found) {
-    return hash(SALT + '|' + client + '|' + found.join(','));
-  }
+  const sign = (list) => hash(`${SALT}|${client}|${list.join(',')}`);
 
   // 확인값이 맞고, 목록이 이번 호 기사로만 이뤄졌을 때만 인정 — 아니면 빈 기록
-  function verified() {
-    var r = load('record', null);
+  const verified = () => {
+    const r = load('record', null);
     if (!r || !Array.isArray(r.found) || r.found.length > total) return [];
-    var unique = r.found.filter(function (s, i) { return r.found.indexOf(s) === i && pages.indexOf(s) !== -1; });
+    const unique = r.found.filter((s, i) => r.found.indexOf(s) === i && pages.includes(s));
     if (unique.length !== r.found.length || r.sig !== sign(r.found)) return [];
     return r.found;
-  }
+  };
 
-  function record(found) {
-    save('record', { found: found, sig: sign(found) });
-    save('count', found.length);
-  }
+  const record = (list) => {
+    save('record', { found: list, sig: sign(list) });
+    save('count', list.length);
+  };
 
   // 응모 페이지 주소 — 뒤집은 base64로 뒤섞어 둔 값을 풀어 씀
-  function eventUrl() {
-    try { return window.atob((root.getAttribute('data-k') || '').split('').reverse().join('')); } catch (e) { return '#'; }
-  }
+  const eventUrl = () => {
+    try {
+      return window.atob([...(root.getAttribute('data-k') || '')].reverse().join(''));
+    } catch (e) {
+      return '#';
+    }
+  };
 
-  var found = verified();
-  var count = found.length;
+  let found = verified();
+  let count = found.length;
 
   // ---- 응모 페이지 -----------------------------------------------------------
   if (root.hasAttribute('data-churu-page')) {
-    var ready = count >= total;
-    var locked = root.querySelector('[data-churu-locked]');
-    var open = root.querySelector('[data-churu-open]');
-    var progress = root.querySelector('[data-churu-progress]');
+    const ready = count >= total;
+    const locked = root.querySelector('[data-churu-locked]');
+    const open = root.querySelector('[data-churu-open]');
+    const progress = root.querySelector('[data-churu-progress]');
     if (ready) {
       root.setAttribute('data-churu-ready', '');
       // 응모 때 함께 보낼 증빙 (event-entry.js가 읽음) — 2단계 서버 확인·추첨 때 대조용
-      root.setAttribute('data-churu-proof', JSON.stringify({ client: client, found: found, sig: sign(found) }));
+      root.setAttribute('data-churu-proof', JSON.stringify({ client, found, sig: sign(found) }));
     }
     if (locked) locked.hidden = ready;
     if (open) open.hidden = !ready;
-    if (progress) progress.textContent = '지금까지 찾은 츄르 ' + Math.min(count, total) + ' / ' + total;
+    if (progress) progress.textContent = `지금까지 찾은 츄르 ${Math.min(count, total)} / ${total}`;
     return;
   }
 
   // ---- 기사 페이지 -----------------------------------------------------------
-  var slug = root.getAttribute('data-slug');
+  const slug = root.getAttribute('data-slug');
 
-  function shuffle(list) {
-    var a = list.slice();
-    for (var i = a.length - 1; i > 0; i--) {
-      var j = Math.floor(Math.random() * (i + 1));
-      var t = a[i]; a[i] = a[j]; a[j] = t;
+  const shuffle = (list) => {
+    const a = [...list];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
     }
     return a;
-  }
+  };
 
-  function spot() {
-    // p: 본문 단락 중 몇 번째쯤(0~1)  x·y: 단락 안 위치(%)
-    return { p: 0.15 + Math.random() * 0.75, x: 12 + Math.random() * 76, y: 10 + Math.random() * 60 };
-  }
+  // p: 본문 단락 중 몇 번째쯤(0~1)  x·y: 단락 안 위치(%)
+  const spot = () => ({ p: 0.15 + Math.random() * 0.75, x: 12 + Math.random() * 76, y: 10 + Math.random() * 60 });
 
   // 숨길 기사 정하기 — 한 번 정하면 기억. 목차가 바뀌어 없는 기사가 생기면 그 자리만 다시 뽑음
   // 이미 찾은 기사는 계획에서 빠지지 않게 먼저 넣어 둠
-  var plan = load('plan', null);
+  let plan = load('plan', null);
   if (!plan || !Array.isArray(plan.pages) || !plan.spots || typeof plan.spots !== 'object') plan = { pages: [], spots: {} };
-  var kept = found.slice();
-  plan.pages.forEach(function (p) { if (pages.indexOf(p) !== -1 && kept.indexOf(p) === -1) kept.push(p); });
+  let kept = [...found];
+  plan.pages.forEach((p) => { if (pages.includes(p) && !kept.includes(p)) kept.push(p); });
   kept = kept.slice(0, total);
-  if (kept.length < Math.min(total, pages.length)) {
-    var rest = shuffle(pages.filter(function (p) { return kept.indexOf(p) === -1; }));
-    while (kept.length < Math.min(total, pages.length) && rest.length) kept.push(rest.shift());
+  const want = Math.min(total, pages.length);
+  if (kept.length < want) {
+    const rest = shuffle(pages.filter((p) => !kept.includes(p)));
+    while (kept.length < want && rest.length) kept.push(rest.shift());
   }
   plan.pages = kept;
-  plan.pages.forEach(function (p) { if (!plan.spots[p]) plan.spots[p] = spot(); });
+  plan.pages.forEach((p) => { if (!plan.spots[p]) plan.spots[p] = spot(); });
   save('plan', plan);
 
-  if (plan.pages.indexOf(slug) === -1 || found.indexOf(slug) !== -1 || count >= total) return;
+  if (!plan.pages.includes(slug) || found.includes(slug) || count >= total) return;
 
   // 츄르 놓기 — 본문 글 하나를 골라 그 위에 겹쳐 둠
   // 일반 단락이 없는 기사(TRAVEL MATE 등)는 장소 소개·단계 설명 같은 다른 본문 글을 씀
-  var paras = document.querySelectorAll('.a-body .b-p');
+  let paras = document.querySelectorAll('.a-body .b-p');
   if (!paras.length) paras = document.querySelectorAll('.a-body :is(.b-spot__body, .b-step__desc, .b-person__say, .b-voice__text, .b-callout__text, .b-lead)');
   if (!paras.length) paras = [document.querySelector('.a-body')];
   if (!paras[0]) return;
-  var s = plan.spots[slug];
-  var target = paras[Math.min(paras.length - 1, Math.floor(s.p * paras.length))];
+  const s = plan.spots[slug];
+  const target = paras[Math.min(paras.length - 1, Math.floor(s.p * paras.length))];
   target.classList.add('has-churu');
 
-  var button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'churu';
+  /** 요소 만들기 도우미 — el('p', { className: 'a' }, [자식…]) */
+  const el = (tag, props = {}, children = []) => {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+  };
+
+  const button = el('button', { type: 'button', className: 'churu' }, [
+    el('img', { src: root.getAttribute('data-img'), alt: '', width: 79, height: 248 }),
+  ]);
   button.setAttribute('aria-label', '숨어 있는 츄르 찾기');
-  button.style.left = s.x + '%';
-  button.style.top = s.y + '%';
-  var picture = document.createElement('img');
-  picture.src = root.getAttribute('data-img');
-  picture.alt = '';
-  picture.width = 79;
-  picture.height = 248;
-  button.appendChild(picture);
+  Object.assign(button.style, { left: `${s.x}%`, top: `${s.y}%` });
   target.appendChild(button);
 
-  button.addEventListener('click', function () {
+  // ---- 팝업 -----------------------------------------------------------------
+  const popup = (n) => {
+    const done = n >= total;
+
+    const cat = el('span', { className: `churu-cat churu-cat--${Math.min(n, 3)}` });
+    cat.style.backgroundImage = `url("${root.getAttribute('data-sprite')}")`;
+    cat.setAttribute('role', 'img');
+    cat.setAttribute('aria-label', '파워캣');
+
+    const title = el('h2', { className: 'churu-pop__title', id: 'churu-pop-title', textContent: `${n}번째 츄르를 찾았다 냥!` });
+
+    const dots = Array.from({ length: total }, (_, i) => el('i', i < n ? { className: 'is-on' } : {}));
+    const meter = el('p', { className: 'churu-pop__meter' }, [
+      ...dots,
+      el('span', { className: 'visually-hidden', textContent: `츄르 ${total}개 중 ${n}개 찾음` }),
+    ]);
+
+    const note = el('p', {
+      className: 'churu-pop__note',
+      textContent: done
+        ? '츄르를 모두 찾았어요! 비밀 이벤트에 응모해 보세요.'
+        : `남은 츄르 ${total - n}개는 다른 기사에 숨어 있어요.`,
+    });
+
+    const close = el('button', {
+      type: 'button',
+      className: `btn ${done ? 'btn--outline' : 'btn--primary'}`,
+      textContent: done ? '닫기' : '계속 읽기',
+    });
+    const go = done
+      ? el('a', { className: 'btn btn--primary', href: eventUrl(), textContent: '이벤트 응모하러 가기' })
+      : null;
+    const actions = el('div', { className: 'churu-pop__actions' }, go ? [go, close] : [close]);
+
+    const dialog = el('dialog', { className: 'churu-pop' }, [cat, title, meter, note, actions]);
+    dialog.setAttribute('aria-labelledby', 'churu-pop-title');
+    document.body.appendChild(dialog);
+
+    const shut = () => {
+      if (dialog.open && dialog.close) dialog.close();
+      dialog.remove();
+    };
+    close.addEventListener('click', shut);
+    dialog.addEventListener('cancel', (e) => { e.preventDefault(); shut(); });
+    dialog.addEventListener('click', (e) => { if (e.target === dialog) shut(); }); // 바깥(배경) 누르면 닫기
+
+    if (dialog.showModal) dialog.showModal();
+    else dialog.setAttribute('open', '');
+    (go || close).focus();
+  };
+
+  button.addEventListener('click', () => {
     found = verified(); // 다른 탭에서 찾았을 수도 있으니 다시 읽음
-    if (found.indexOf(slug) === -1 && found.length < total) found.push(slug);
+    if (!found.includes(slug) && found.length < total) found.push(slug);
     record(found);
     count = found.length;
     button.remove();
     target.classList.remove('has-churu');
     popup(count);
   });
-
-  // ---- 팝업 -----------------------------------------------------------------
-  function popup(n) {
-    var done = n >= total;
-    var dialog = document.createElement('dialog');
-    dialog.className = 'churu-pop';
-    dialog.setAttribute('aria-labelledby', 'churu-pop-title');
-
-    var cat = document.createElement('span');
-    cat.className = 'churu-cat churu-cat--' + Math.min(n, 3);
-    cat.style.backgroundImage = 'url("' + root.getAttribute('data-sprite') + '")';
-    cat.setAttribute('role', 'img');
-    cat.setAttribute('aria-label', '파워캣');
-
-    var title = document.createElement('h2');
-    title.className = 'churu-pop__title';
-    title.id = 'churu-pop-title';
-    title.textContent = n + '번째 츄르를 찾았다 냥!';
-
-    var meter = document.createElement('p');
-    meter.className = 'churu-pop__meter';
-    for (var i = 1; i <= total; i++) {
-      var dot = document.createElement('i');
-      if (i <= n) dot.className = 'is-on';
-      meter.appendChild(dot);
-    }
-    var meterText = document.createElement('span');
-    meterText.className = 'visually-hidden';
-    meterText.textContent = '츄르 ' + total + '개 중 ' + n + '개 찾음';
-    meter.appendChild(meterText);
-
-    var note = document.createElement('p');
-    note.className = 'churu-pop__note';
-    note.textContent = done
-      ? '츄르를 모두 찾았어요! 비밀 이벤트에 응모해 보세요.'
-      : '남은 츄르 ' + (total - n) + '개는 다른 기사에 숨어 있어요.';
-
-    var actions = document.createElement('div');
-    actions.className = 'churu-pop__actions';
-    var close = document.createElement('button');
-    close.type = 'button';
-    close.className = 'btn ' + (done ? 'btn--outline' : 'btn--primary');
-    close.textContent = done ? '닫기' : '계속 읽기';
-    close.addEventListener('click', function () { shut(); });
-    if (done) {
-      var go = document.createElement('a');
-      go.className = 'btn btn--primary';
-      go.href = eventUrl();
-      go.textContent = '이벤트 응모하러 가기';
-      actions.appendChild(go);
-    }
-    actions.appendChild(close);
-
-    dialog.appendChild(cat);
-    dialog.appendChild(title);
-    dialog.appendChild(meter);
-    dialog.appendChild(note);
-    dialog.appendChild(actions);
-    document.body.appendChild(dialog);
-
-    function shut() {
-      if (dialog.open && dialog.close) dialog.close();
-      dialog.remove();
-    }
-    dialog.addEventListener('cancel', function (e) { e.preventDefault(); shut(); });
-    dialog.addEventListener('click', function (e) { if (e.target === dialog) shut(); }); // 바깥(배경) 누르면 닫기
-
-    if (dialog.showModal) dialog.showModal();
-    else dialog.setAttribute('open', '');
-    (done ? actions.firstChild : close).focus();
-  }
 })();

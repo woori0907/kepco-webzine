@@ -6,35 +6,28 @@
  * - 처음 화면 안에 있는 요소는 아무 효과 없이 그대로 보입니다.
  * - 움직임 줄이기 설정이거나 IntersectionObserver가 없으면 아무것도 하지 않습니다.
  */
-(function () {
+(() => {
   'use strict';
 
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   if (!('IntersectionObserver' in window)) return;
 
-  var items = document.querySelectorAll('[data-rise]');
+  const items = document.querySelectorAll('[data-rise]');
   if (!items.length) return;
 
-  var viewportBottom = window.innerHeight;
-  var pending = Array.prototype.filter.call(items, function (el) {
-    return el.getBoundingClientRect().top > viewportBottom;
-  });
+  const viewportBottom = window.innerHeight;
+  const pending = [...items].filter((el) => el.getBoundingClientRect().top > viewportBottom);
 
-  pending.forEach(function (el) {
-    el.classList.add('rise-pending');
-  });
+  pending.forEach((el) => el.classList.add('rise-pending'));
 
-  var observer = new IntersectionObserver(function (entries) {
-    entries.forEach(function (entry) {
-      if (!entry.isIntersecting) return;
-      var el = entry.target;
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(({ isIntersecting, target: el }) => {
+      if (!isIntersecting) return;
       el.classList.add('rise-in');
       el.classList.remove('rise-pending');
       observer.unobserve(el);
     });
   }, { rootMargin: '0px 0px -5% 0px' });
 
-  pending.forEach(function (el) {
-    observer.observe(el);
-  });
+  pending.forEach((el) => observer.observe(el));
 })();

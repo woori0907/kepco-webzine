@@ -6,23 +6,24 @@
  * - Esc로 닫기, 모바일에서 어두운 배경을 눌러도 닫힘
  * 시연 초기화: 주소 끝에 ?notice-reset
  */
-(function () {
+(() => {
   'use strict';
 
-  var box = document.querySelector('[data-notice]');
+  const box = document.querySelector('[data-notice]');
   if (!box) return;
-  var dim = document.querySelector('[data-notice-dim]');
-  var KEY = 'kepco-webzine:notice:' + box.getAttribute('data-notice');
-  var mobile = window.matchMedia('(max-width: 767px)');
+  const dim = document.querySelector('[data-notice-dim]');
+  const KEY = `kepco-webzine:notice:${box.getAttribute('data-notice')}`;
+  const mobile = window.matchMedia('(max-width: 767px)');
+  const root = document.documentElement;
 
-  function today() {
-    var d = new Date();
-    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
-  }
+  const today = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  };
 
-  function get(store, key) { try { return window[store].getItem(key); } catch (e) { return null; } }
-  function set(store, key, value) { try { window[store].setItem(key, value); } catch (e) { /* 저장 불가 — 이번에만 닫힘 */ } }
-  function del(store, key) { try { window[store].removeItem(key); } catch (e) { /* 무시 */ } }
+  const get = (store, key) => { try { return window[store].getItem(key); } catch (e) { return null; } };
+  const set = (store, key, value) => { try { window[store].setItem(key, value); } catch (e) { /* 저장 불가 — 이번에만 닫힘 */ } };
+  const del = (store, key) => { try { window[store].removeItem(key); } catch (e) { /* 무시 */ } };
 
   if (/[?&]notice-reset\b/.test(window.location.search)) {
     del('localStorage', KEY);
@@ -30,50 +31,53 @@
   }
   if (get('localStorage', KEY) === today() || get('sessionStorage', KEY)) return;
 
-  var lastFocus = null;
+  let lastFocus = null;
 
-  function open() {
+  const open = () => {
     box.hidden = false;
     dim.hidden = !mobile.matches;
     // 다음 프레임에 클래스를 붙여 등장 효과가 보이게
-    window.requestAnimationFrame(function () {
-      window.requestAnimationFrame(function () { box.classList.add('is-open'); dim.classList.add('is-open'); });
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        box.classList.add('is-open');
+        dim.classList.add('is-open');
+      });
     });
     if (mobile.matches) {
       // 모바일은 화면을 가리는 레이어라 초점을 팝업으로 옮김
       lastFocus = document.activeElement;
       box.setAttribute('aria-modal', 'true');
       box.querySelector('[data-notice-close]').focus({ preventScroll: true });
-      document.documentElement.classList.add('notice-lock');
+      root.classList.add('notice-lock');
     }
-  }
+  };
 
-  function close() {
+  const close = () => {
     box.classList.remove('is-open');
     dim.classList.remove('is-open');
-    document.documentElement.classList.remove('notice-lock');
+    root.classList.remove('notice-lock');
     box.removeAttribute('aria-modal');
-    setTimeout(function () { box.hidden = true; dim.hidden = true; }, 300);
+    setTimeout(() => {
+      box.hidden = true;
+      dim.hidden = true;
+    }, 300);
     if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
-  }
+  };
 
-  box.querySelector('[data-notice-close]').addEventListener('click', function () {
+  // 이번 방문 동안만 닫기
+  const dismiss = () => {
     set('sessionStorage', KEY, '1');
     close();
-  });
-  box.querySelector('[data-notice-today]').addEventListener('click', function () {
+  };
+
+  box.querySelector('[data-notice-close]').addEventListener('click', dismiss);
+  box.querySelector('[data-notice-today]').addEventListener('click', () => {
     set('localStorage', KEY, today());
     close();
   });
-  dim.addEventListener('click', function () {
-    set('sessionStorage', KEY, '1');
-    close();
-  });
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && !box.hidden) {
-      set('sessionStorage', KEY, '1');
-      close();
-    }
+  dim.addEventListener('click', dismiss);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !box.hidden) dismiss();
   });
 
   setTimeout(open, 1200);
